@@ -1,18 +1,238 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pl">
 <head>
-    <meta charset="UTF-8">
-    <title>Prosta gra</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Impostor — Clash Royale (4 graczy)</title>
+  <style>
+    :root{--bg:#0b1020;--card:#0f1724;--accent:#f6c24b;--muted:#9aa6bd}
+    *{box-sizing:border-box}
+    body{font-family:Inter,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(180deg,#071027 0%, #081827 100%);color:#e6eef8;margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+    .wrap{width:100%;max-width:720px}
+    .card{background:var(--card);border-radius:12px;padding:22px;box-shadow:0 6px 20px rgba(2,6,23,.6)}
+    h1{margin:0 0 8px;font-size:20px}
+    p.lead{margin:0 0 18px;color:var(--muted)}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .btn{background:var(--accent);color:#091020;border:none;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.06);color:var(--muted)}
+    .center{display:flex;align-items:center;justify-content:center}
+    .stage{margin-top:16px}
+    .big{font-size:28px;font-weight:700}
+    .role-box{margin-top:12px;background:linear-gradient(180deg,rgba(255,255,255,.02),transparent);padding:18px;border-radius:10px;text-align:center}
+    .muted{color:var(--muted)}
+    .player-list{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+    .player{padding:10px;border-radius:8px;background:rgba(255,255,255,.02);text-align:center}
+    .hidden{display:none}
+    footer{margin-top:14px;color:var(--muted);font-size:13px}
+    .vote-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+    .result{margin-top:14px;padding:12px;border-radius:10px;background:linear-gradient(90deg, rgba(0,0,0,.15), rgba(255,255,255,.02));}
+    @media(max-width:520px){.player-list{grid-template-columns:repeat(2,1fr)}.vote-grid{grid-template-columns:repeat(2,1fr)}}
+  </style>
 </head>
 <body>
+  <div class="wrap card">
+    <h1>Impostor — Clash Royale (4 graczy)</h1>
+    <p class="lead">Strona losuje postać (hasło) z Clash Royale i wybiera 1 impostora. Przekazuj urządzenie kolejno graczom — każdy zobaczy swoją rolę, potem rozpoczyna się dyskusja i głosowanie.</p>
 
-    <h1>Gra Klikacz</h1>
-    <p>Kliknij przycisk jak najwięcej razy!</p>
+    <div id="start-screen">
+      <label class="muted">Opcjonalnie: wprowadź imiona graczy (albo zostaw domyślne)</label>
+      <div class="row" style="margin-top:8px">
+        <input id="p1" placeholder="Gracz 1" style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.04);background:transparent;color:inherit">
+        <input id="p2" placeholder="Gracz 2" style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.04);background:transparent;color:inherit">
+      </div>
+      <div class="row" style="margin-top:8px">
+        <input id="p3" placeholder="Gracz 3" style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.04);background:transparent;color:inherit">
+        <input id="p4" placeholder="Gracz 4" style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.04);background:transparent;color:inherit">
+      </div>
 
-    <button id="btn">Kliknij mnie!</button>
-    <h2>Punkty: <span id="score">0</span></h2>
+      <div class="row" style="margin-top:14px;justify-content:space-between;align-items:center">
+        <div class="muted">Liczba graczy: <strong>4</strong></div>
+        <div>
+          <button id="btn-start" class="btn">Rozpocznij rundę</button>
+        </div>
+      </div>
+    </div>
 
-    <script src="script.js"></script>
+    <div id="role-flow" class="hidden stage">
+      <div id="indicator" class="center">
+        <div class="big" id="indicator-text">Gracz 1 — naciśnij "Pokaż rolę"</div>
+      </div>
+
+      <div class="row" style="margin-top:12px;justify-content:center">
+        <button id="show-role" class="btn">Pokaż rolę</button>
+        <button id="skip" class="btn ghost">Pomiń / Ukryj</button>
+      </div>
+
+      <div id="role-box" class="role-box hidden">
+        <div id="role-content" class="big">—</div>
+        <div class="muted" style="margin-top:8px">Pokaż tę stronę WYŁĄCZNIE aktualnemu graczowi, potem naciśnij "Dalej".</div>
+        <div style="margin-top:12px">
+          <button id="next-player" class="btn">Dalej</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="after-roles" class="hidden stage">
+      <div class="center">
+        <div class="big">Wszyscy znają swoje role — czas dyskusji i głosowania</div>
+      </div>
+      <div class="muted" style="margin-top:8px">Po dyskusji wybierzcie jednego podejrzanego (zaznacz gracza) i kliknijcie Zagłosuj.</div>
+
+      <div class="vote-grid" id="vote-grid">
+        <!-- buttons generated by JS -->
+      </div>
+
+      <div style="margin-top:12px">
+        <button id="reveal" class="btn">Zagłosuj</button>
+        <button id="restart" class="btn ghost">Rozpocznij nową rundę</button>
+      </div>
+
+      <div id="result" class="result hidden"></div>
+    </div>
+
+    <footer>Gotowe do wrzucenia na GitHub Pages — użyj pliku <code>index.html</code>.</footer>
+  </div>
+
+  <script>
+    // Lista przykładowych postaci z Clash Royale (możesz dodać/zmienić)
+    const characters = [
+      'Archer', 'Knight', 'P.E.K.K.A', 'Giant', 'Goblin', 'Hog Rider', 'Miner', 'Baby Dragon',
+      'Princess', 'Valkyrie', 'Skeleton Army', 'Wizard', 'Witch', 'Inferno Dragon', 'Mega Minion',
+      'Electro Wizard', 'Bandit', 'Lumberjack', 'Prince', 'Dark Prince', 'Sparky', 'Bowler', 'Ice Wizard'
+    ];
+
+    // Stan gry
+    let playerNames = ['Gracz 1','Gracz 2','Gracz 3','Gracz 4'];
+    let secret = '';
+    let impostor = null; // index 0..3
+    let currentPlayer = 0; // who should see role now
+    let votes = [0,0,0,0];
+    let selectedVote = null;
+
+    // Elementy
+    const el = id => document.getElementById(id);
+    const startScreen = el('start-screen');
+    const roleFlow = el('role-flow');
+    const afterRoles = el('after-roles');
+    const indicatorText = el('indicator-text');
+    const roleBox = el('role-box');
+    const roleContent = el('role-content');
+    const voteGrid = el('vote-grid');
+    const resultBox = el('result');
+
+    // Start
+    document.getElementById('btn-start').addEventListener('click', ()=>{
+      // odczyt imion (jeśli wprowadzone)
+      const names = [el('p1').value.trim(), el('p2').value.trim(), el('p3').value.trim(), el('p4').value.trim()];
+      for(let i=0;i<4;i++) if(names[i]) playerNames[i]=names[i];
+
+      // losuj sekret i impostora
+      secret = characters[Math.floor(Math.random()*characters.length)];
+      impostor = Math.floor(Math.random()*4);
+      currentPlayer = 0;
+      votes = [0,0,0,0];
+      selectedVote = null;
+
+      // UI
+      startScreen.classList.add('hidden');
+      roleFlow.classList.remove('hidden');
+      afterRoles.classList.add('hidden');
+      roleBox.classList.add('hidden');
+      indicatorText.textContent = `${playerNames[currentPlayer]} — naciśnij "Pokaż rolę"`;
+      document.getElementById('show-role').disabled = false;
+    });
+
+    document.getElementById('show-role').addEventListener('click', ()=>{
+      // pokaż rolę aktualnego gracza
+      roleBox.classList.remove('hidden');
+      const isImpostor = (currentPlayer === impostor);
+      if(isImpostor){
+        roleContent.innerHTML = `<div style="font-size:20px;font-weight:700">Jesteś IMPOSTOREM</div><div class="muted" style="margin-top:6px">Nie znasz postaci - udawaj, że wiesz</div>`;
+      } else {
+        roleContent.innerHTML = `<div style="font-size:20px;font-weight:700">HASŁO</div><div style="font-size:18px;margin-top:8px">${secret}</div>`;
+      }
+      document.getElementById('show-role').disabled = true;
+    });
+
+    document.getElementById('skip').addEventListener('click', ()=>{
+      // szybkie ukrycie (przycisk pomocniczy)
+      roleBox.classList.add('hidden');
+      document.getElementById('show-role').disabled = false;
+    });
+
+    document.getElementById('next-player').addEventListener('click', ()=>{
+      // przejdz do kolejnego gracza lub zakończ etap
+      roleBox.classList.add('hidden');
+      currentPlayer++;
+      if(currentPlayer<4){
+        indicatorText.textContent = `${playerNames[currentPlayer]} — naciśnij "Pokaż rolę"`;
+        document.getElementById('show-role').disabled = false;
+      } else {
+        // wszyscy obejrzeli rolę
+        roleFlow.classList.add('hidden');
+        afterRoles.classList.remove('hidden');
+        renderVoteButtons();
+      }
+    });
+
+    function renderVoteButtons(){
+      voteGrid.innerHTML = '';
+      for(let i=0;i<4;i++){
+        const b = document.createElement('button');
+        b.className = 'btn ghost';
+        b.style.width = '100%';
+        b.textContent = playerNames[i];
+        b.dataset.idx = i;
+        b.addEventListener('click', ()=>{
+          // zaznacz wybor
+          selectedVote = i;
+          // wizualnie
+          Array.from(voteGrid.children).forEach(ch => ch.style.border = '1px solid rgba(255,255,255,.06)');
+          b.style.border = '2px solid var(--accent)';
+        });
+        voteGrid.appendChild(b);
+      }
+    }
+
+    document.getElementById('reveal').addEventListener('click', ()=>{
+      if(selectedVote===null){
+        alert('Wybierz gracza, na którego głosujesz.');
+        return;
+      }
+      // proste podliczenie (tu 1 głos — ruch na per-device; w rzeczywistej grze każdy gracz powinien na swoim urzadzeniu zagłosowac)
+      // pokaż wynik i czy trafili
+      const voted = selectedVote;
+      const correct = (voted === impostor);
+      resultBox.classList.remove('hidden');
+      resultBox.innerHTML = `Wybrano: <strong>${playerNames[voted]}</strong>.<br>To ${correct?'<span style="color:#8be78b">IMPOSTOR</span> — dobra robota!':'<span style="color:#ff8b8b">NIE był impostorem</span> — impostor pozostaje ukryty.'}`;
+
+      // pokaż kto był impostorem
+      const revealText = document.createElement('div');
+      revealText.style.marginTop = '10px';
+      revealText.innerHTML = `Prawdziwy impostor: <strong>${playerNames[impostor]}</strong> ${impostor===voted? ' (ten sam)' : ''}`;
+      resultBox.appendChild(revealText);
+
+      // podpowiedz kto miał haslo jeśli impostor przegral
+      if(!correct){
+        const hint = document.createElement('div');
+        hint.style.marginTop = '8px';
+        hint.className = 'muted';
+        hint.textContent = `Hasło rundy: ${secret}`;
+        resultBox.appendChild(hint);
+      }
+    });
+
+    document.getElementById('restart').addEventListener('click', ()=>{
+      // wracamy do startu
+      startScreen.classList.remove('hidden');
+      roleFlow.classList.add('hidden');
+      afterRoles.classList.add('hidden');
+      resultBox.classList.add('hidden');
+      // czyść imiona (opcjonalnie zachowaj)
+    });
+
+    // Wskazówka: możesz zmodyfikować listę "characters" na dowolne inne postacie.
+  </script>
 </body>
 </html>
+
